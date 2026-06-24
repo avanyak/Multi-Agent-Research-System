@@ -7,8 +7,24 @@ langchain-openai>=0.1.0
 # OpenAI
 openai>=1.30.0
 
+# Google Gemini
+langchain-google-genai>=2.0.0
+
+# RAG + Vector Databas
+faiss-cpu>=1.8.0
+langchain-text-splitters>=0.3.0
+
+# Embeddings
+sentence-transformers>=3.0.0
+
+# PDF Processing
+pypdf>=4.0.0
+
 # Tavily Search Tool
 tavily-python>=0.3.0
+
+# Streamlit UI
+streamlit>=1.35.0
 
 # Web scraping
 beautifulsoup4>=4.12.0

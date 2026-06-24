@@ -1,6 +1,9 @@
 import streamlit as st
 import time
 from agents import build_reader_agent, build_search_agent, writer_chain, critic_chain
+from pdf_utils import extract_pdf_text
+from rag import split_text, create_vector_store
+from retriever import retrieve_docs, answer_question
 
 # ── Page config ──────────────────────────────────────────────────────────────
 st.set_page_config(
@@ -342,6 +345,55 @@ with col_input:
         key="topic_input",
         label_visibility="visible",
     )
+
+    uploaded_file = st.file_uploader(
+        "Upload PDF Document",
+        type=["pdf"]
+    )
+
+    pdf_text = ""
+
+    if uploaded_file:
+        pdf_text = extract_pdf_text(uploaded_file)
+        chunks = split_text(pdf_text)
+        vectorstore = create_vector_store(chunks)
+        st.session_state.vectorstore = vectorstore
+        st.success("FAISS Vector Store Created")
+        question = st.text_input(
+            "Ask Question from PDF"
+        )
+        if question:
+            docs = retrieve_docs(
+                vectorstore,
+                question
+            )
+            answer = answer_question(
+                question,
+                docs
+            )
+            st.subheader("Answer")
+            st.write(answer)
+            with st.expander("Retrieved Chunks"):
+                for i, doc in enumerate(docs):
+                    st.write(f"Chunk {i+1}")
+                    st.write(doc.page_content[:500])
+        st.success("PDF uploaded successfully")
+        st.write("Number of chunks:", len(chunks))
+
+    if pdf_text:
+        st.text_area(
+            "PDF Preview",
+            pdf_text[:2000],
+            height=300
+        )
+
+    if uploaded_file and chunks:
+        st.text_area(
+            "First Chunk",
+            chunks[0],
+            height=200
+        )
+
     run_btn = st.button("⚡  Run Research Pipeline", use_container_width=True)
     st.markdown('</div>', unsafe_allow_html=True)
 
@@ -433,9 +485,21 @@ if st.session_state.running and not st.session_state.done:
 
     # ── Step 3: Writer ──
     with st.spinner("✍️  Writer is drafting the report…"):
+        pdf_context = ""
+        if "vectorstore" in st.session_state:
+            docs = st.session_state.vectorstore.similarity_search(
+                topic_val,
+                k=3
+            )
+            pdf_context = "\n\n".join(
+                [doc.page_content for doc in docs]
+            )
+        st.subheader("PDF Context Used")
+        st.write(pdf_context[:1500])
         research_combined = (
             f"SEARCH RESULTS:\n{results['search']}\n\n"
-            f"DETAILED SCRAPED CONTENT:\n{results['reader']}"
+            f"DETAILED SCRAPED CONTENT:\n{results['reader']}\n\n"
+            f"PDF CONTEXT:\n{pdf_context}"
         )
         results["writer"] = writer_chain.invoke({
             "topic": topic_val,
